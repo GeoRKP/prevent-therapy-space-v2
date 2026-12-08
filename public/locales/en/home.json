@@ -16,7 +16,7 @@
       {
         "title": "Personalized",
         "highlight": "therapy",
-        "subtitle": "A physiotherapist and an orthopedic surgeon working together on a treatment plan built exclusively for you."
+        "subtitle": "A treatment plan built exclusively for you — based on your assessment, your needs and your goals."
       },
       {
         "title": "Your path to",
@@ -89,7 +89,7 @@
     "points": [
       { "title": "Evidence-Based Therapy", "text": "All our methods are grounded in current research and clinical guidelines." },
       { "title": "Personal 1:1 Sessions", "text": "Treatment is personal: one-on-one sessions in a calm setting, with the therapist's exclusive focus on you." },
-      { "title": "Medical Collaboration", "text": "Option of close collaboration with our supervising orthopedic doctor, or with the doctor already handling your case." },
+      { "title": "Medical Collaboration", "text": "Option of close collaboration with the doctor already handling your case." },
       { "title": "Personal Care", "text": "You're not a number. Every patient gets a personalized plan and treatment flow." }
     ],
     "reviews": {
@@ -104,11 +104,6 @@
     "title": "Our Partners",
     "subtitle": "A network of professionals around your treatment — for comprehensive care at every stage",
     "members": {
-      "tsitouridis": {
-        "name": "Dr. Alexandros Tsitouridis",
-        "role": "Orthopedic Surgeon — Sports Medicine",
-        "note": "Supervising physician"
-      },
       "trainer": {
         "name": "Ioanna Demerouti",
         "role": "Exercise Scientist – Physiotherapist",

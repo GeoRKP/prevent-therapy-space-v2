@@ -19,7 +19,7 @@ export const services = [
   {
     id: "neurological",
     icon: BrainCircuit,
-    image: "/images/team/tsitouridis-office.jpg",
+    image: "/images/clinic/equippment-photo.jpg",
   },
   {
     id: "senior",
