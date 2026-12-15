@@ -5,6 +5,7 @@
 import { after } from "next/server";
 import { isAuthorized } from "@/lib/admin-auth";
 import { getBookingEvent, deleteBookingEvent } from "@/lib/google-calendar";
+import { recordBookingCancelled } from "@/lib/calendar-sync";
 import { sendCancellationEmails, cancelScheduledEmails } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export async function POST(request) {
     const props = event.extendedProperties?.private || {};
     const startISO = event.start?.dateTime;
     if (startISO) {
+      await recordBookingCancelled(event.id, new Date(startISO));
       after(() =>
         sendCancellationEmails({
           startISO,

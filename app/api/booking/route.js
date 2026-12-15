@@ -1,9 +1,10 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { assertSlotAvailable } from "@/lib/booking";
-import { createBookingEvent, patchBookingEventProps } from "@/lib/google-calendar";
+import { createBookingEvent } from "@/lib/google-calendar";
 import { cancelUrl } from "@/lib/booking-token";
-import { sendBookingEmails, scheduleReminderEmails } from "@/lib/email";
+import { recordBookingState, scheduleReminders } from "@/lib/calendar-sync";
+import { sendBookingEmails } from "@/lib/email";
 import { validateBooking } from "@/lib/form-validation";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +64,7 @@ export async function POST(request) {
       locale: data.locale,
       cancelLink: cancelUrl(event.id),
     };
+    after(() => recordBookingState(event.id, start));
     after(() =>
       sendBookingEmails({ ...emailInfo, phone: data.phone }).catch((err) =>
         console.error("[booking emails]", err)
@@ -71,11 +73,9 @@ export async function POST(request) {
     // Υπενθυμίσεις T-24h/T-2h ως προγραμματισμένα Resend emails — τα ids
     // αποθηκεύονται στο event ώστε να ακυρωθούν μαζί με το ραντεβού.
     after(() =>
-      scheduleReminderEmails(emailInfo)
-        .then((ids) =>
-          Object.keys(ids).length ? patchBookingEventProps(event.id, ids) : null
-        )
-        .catch((err) => console.error("[booking reminders]", err))
+      scheduleReminders(event.id, emailInfo).catch((err) =>
+        console.error("[booking reminders]", err)
+      )
     );
 
     return Response.json({ success: true, id: event.id });

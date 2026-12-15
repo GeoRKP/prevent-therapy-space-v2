@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { getBookingConfig } from "@/lib/settings";
 import { verifyEventSignature } from "@/lib/booking-token";
 import { getBookingEvent, deleteBookingEvent } from "@/lib/google-calendar";
+import { recordBookingCancelled } from "@/lib/calendar-sync";
 import { sendCancellationEmails, cancelScheduledEmails } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
@@ -83,6 +84,7 @@ export async function POST(request) {
 
     const { event, start, config } = result;
     await deleteBookingEvent(event.id);
+    await recordBookingCancelled(event.id, start);
 
     const props = event.extendedProperties?.private || {};
     after(() =>

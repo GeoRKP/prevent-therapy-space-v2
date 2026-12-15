@@ -1,5 +1,6 @@
 // Επιστροφή από τη Google: έλεγχος state, ανταλλαγή code → refresh token,
 // αποθήκευση στη Neon, επιστροφή στο /admin με αποτέλεσμα στο query string.
+import { after } from "next/server";
 import { isAuthorized } from "@/lib/admin-auth";
 import { SITE_URL } from "@/lib/site";
 import {
@@ -10,6 +11,7 @@ import {
   missingScopes,
 } from "@/lib/google-oauth";
 import { saveGoogleConnection } from "@/lib/google-auth";
+import { ensureWatchChannel } from "@/lib/calendar-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +45,10 @@ export async function GET(request) {
     // τότε το token είναι άχρηστο και ΔΕΝ αποθηκεύεται (θα «έκρυβε» το fallback που δουλεύει).
     if (missingScopes(scope).length) return backToAdmin("error", "scopes");
     await saveGoogleConnection({ refreshToken, email });
+    // Ειδοποιήσεις αλλαγών για το νέο ημερολόγιο· αν αποτύχει, το ξαναδοκιμάζει το cron.
+    after(() =>
+      ensureWatchChannel().catch((err) => console.error("[admin/google/callback] watch", err))
+    );
     return backToAdmin("connected");
   } catch (err) {
     console.error("[admin/google/callback]", err);

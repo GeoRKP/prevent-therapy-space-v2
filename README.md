@@ -62,9 +62,17 @@ Bookings live entirely in the physiotherapist's Google Calendar; a tiny Neon Pos
 - `POST /api/contact` — forwards the message to `CONTACT_EMAIL` via Resend (validated with Zod).
 - `GET /api/admin/google/connect` → Google consent → `GET /api/admin/google/callback` (stores the refresh token in Neon); `GET /api/admin/google/status`, `POST /api/admin/google/disconnect`. The OAuth client must list `https://www.preventtherapy.gr/api/admin/google/callback` as an authorized redirect URI.
 
+- `POST /api/google/webhook` — Google Calendar push notifications; `GET /api/cron/calendar` — daily Vercel cron (`vercel.json`, needs `CRON_SECRET`). See "Calendar sync".
+
 ## Booking system
 
 Google Calendar is the single source of truth for appointments. The physiotherapist connects the clinic's Google account **once from `/admin` → Google Calendar** (the refresh token is stored in Neon; no redeploy needed). `npm run google:setup` remains as the local-development alternative (writes `GOOGLE_REFRESH_TOKEN` to `.env.local`). Configuration lives in `data/booking.js` (45-minute appointments by default, working hours per weekday, 2h min notice, 30-day window). Double-booking is prevented by re-checking freeBusy at booking time and returning `409 slot_taken`.
+
+### Calendar sync
+
+The physiotherapist can also move or delete a site booking directly in Google Calendar (`lib/calendar-sync.js`). Google pings the webhook; ~20s later the booking's time is compared with the one the patient was last told (`prevent_booking_state`: event id + time only, no patient data). If it moved, the patient gets the "new time" email and the reminders are rescheduled; if it was deleted, a cancellation email. Every route that changes a booking records the new state itself, so its own changes are not announced twice. Entries typed by hand in the calendar have no patient email and are ignored.
+
+The push channel lasts 7 days; the daily cron renews it, catches missed changes and fills in missing reminders (Resend only schedules 30 days ahead). Production only: previews share the same database and calendar.
 
 ## SEO / metadata
 

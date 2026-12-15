@@ -8,17 +8,8 @@ import { after } from "next/server";
 import { z } from "zod";
 import { isAuthorized } from "@/lib/admin-auth";
 import { assertSlotAvailable } from "@/lib/booking";
-import {
-  getBookingEvent,
-  updateBookingEventTime,
-  patchBookingEventProps,
-} from "@/lib/google-calendar";
-import {
-  sendRescheduledEmail,
-  scheduleReminderEmails,
-  cancelScheduledEmails,
-} from "@/lib/email";
-import { cancelUrl } from "@/lib/booking-token";
+import { getBookingEvent, updateBookingEventTime } from "@/lib/google-calendar";
+import { notifyRescheduled, recordBookingState } from "@/lib/calendar-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -51,48 +42,16 @@ export async function POST(request) {
 
     const { start, end, config } = await assertSlotAvailable(data.date, data.time);
 
-    await updateBookingEventTime(event.id, {
+    const moved = await updateBookingEventTime(event.id, {
       start,
       end,
       timeZone: config.timeZone,
     });
 
-    const props = event.extendedProperties?.private || {};
-    const patient = {
-      startISO: start.toISOString(),
-      name: props.patientName || "",
-      email: props.patientEmail || "",
-      locale: props.patientLocale || "el",
-      cancelLink: cancelUrl(event.id),
-    };
-
     // Το ραντεβού έχει ήδη μετακινηθεί: από εδώ και κάτω τίποτα δεν επιτρέπεται
     // να αποτύχει την απάντηση ή να εμποδίσει την ενημέρωση του ασθενή.
-    if (patient.email) {
-      after(() =>
-        sendRescheduledEmail(patient).catch((err) =>
-          console.error("[reschedule email]", err)
-        )
-      );
-    }
-    // Παλιές υπενθυμίσεις/review εκτός — νέες για τη νέα ώρα.
-    after(async () => {
-      try {
-        await cancelScheduledEmails([
-          props.reminder24EmailId,
-          props.reminder2EmailId,
-          props.reviewEmailId,
-        ]);
-        const ids = patient.email ? await scheduleReminderEmails(patient) : {};
-        await patchBookingEventProps(event.id, {
-          reminder24EmailId: ids.reminder24EmailId || "",
-          reminder2EmailId: ids.reminder2EmailId || "",
-          reviewEmailId: ids.reviewEmailId || "",
-        });
-      } catch (err) {
-        console.error("[reschedule reminders]", err);
-      }
-    });
+    await recordBookingState(event.id, start);
+    after(() => notifyRescheduled(moved, start));
 
     return Response.json({ success: true });
   } catch (err) {

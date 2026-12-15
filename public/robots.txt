@@ -10,6 +10,10 @@ Sitemap: https://www.preventtherapy.gr/sitemap.xml
 Disallow: /api/
 Disallow: /admin/
 
+# Google Calendar push notifications (αλλαγές ραντεβού)
+User-agent: APIs-Google
+Allow: /api/google/webhook
+
 User-agent: Googlebot
 Allow: /
 
