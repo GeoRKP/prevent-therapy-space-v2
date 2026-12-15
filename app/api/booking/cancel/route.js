@@ -1,6 +1,7 @@
 // Ακύρωση ραντεβού με υπογεγραμμένο link (χωρίς βάση): GET επιστρέφει τα
 // στοιχεία για τη σελίδα επιβεβαίωσης, POST εκτελεί την ακύρωση.
 
+import { after } from "next/server";
 import { getBookingConfig } from "@/lib/settings";
 import { verifyEventSignature } from "@/lib/booking-token";
 import { getBookingEvent, deleteBookingEvent } from "@/lib/google-calendar";
@@ -84,20 +85,24 @@ export async function POST(request) {
     await deleteBookingEvent(event.id);
 
     const props = event.extendedProperties?.private || {};
-    sendCancellationEmails({
-      startISO: start.toISOString(),
-      name: props.patientName || "",
-      email: props.patientEmail || event.attendees?.find((a) => !a.organizer)?.email || "",
-      phone: props.patientPhone || "",
-      locale: props.patientLocale || "el",
-    }).catch((err) => console.error("[cancel emails]", err));
+    after(() =>
+      sendCancellationEmails({
+        startISO: start.toISOString(),
+        name: props.patientName || "",
+        email: props.patientEmail || event.attendees?.find((a) => !a.organizer)?.email || "",
+        phone: props.patientPhone || "",
+        locale: props.patientLocale || "el",
+      }).catch((err) => console.error("[cancel emails]", err))
+    );
 
     // Υπενθυμίσεις και review email του ραντεβού δεν έχουν πια λόγο ύπαρξης.
-    cancelScheduledEmails([
-      props.reminder24EmailId,
-      props.reminder2EmailId,
-      props.reviewEmailId,
-    ]).catch((err) => console.error("[cancel scheduled]", err));
+    after(() =>
+      cancelScheduledEmails([
+        props.reminder24EmailId,
+        props.reminder2EmailId,
+        props.reviewEmailId,
+      ]).catch((err) => console.error("[cancel scheduled]", err))
+    );
 
     return Response.json({ success: true, ...eventDetails(event, start, config.timeZone) });
   } catch (err) {

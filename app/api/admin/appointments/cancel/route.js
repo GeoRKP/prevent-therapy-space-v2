@@ -2,6 +2,7 @@
 // ενημερώνεται με email (+ Google cancellation) και οι προγραμματισμένες
 // υπενθυμίσεις ακυρώνονται.
 
+import { after } from "next/server";
 import { isAuthorized } from "@/lib/admin-auth";
 import { getBookingEvent, deleteBookingEvent } from "@/lib/google-calendar";
 import { sendCancellationEmails, cancelScheduledEmails } from "@/lib/email";
@@ -35,19 +36,23 @@ export async function POST(request) {
     const props = event.extendedProperties?.private || {};
     const startISO = event.start?.dateTime;
     if (startISO) {
-      sendCancellationEmails({
-        startISO,
-        name: props.patientName || "",
-        email: props.patientEmail || "",
-        phone: props.patientPhone || "",
-        locale: props.patientLocale || "el",
-      }).catch((err) => console.error("[admin cancel emails]", err));
+      after(() =>
+        sendCancellationEmails({
+          startISO,
+          name: props.patientName || "",
+          email: props.patientEmail || "",
+          phone: props.patientPhone || "",
+          locale: props.patientLocale || "el",
+        }).catch((err) => console.error("[admin cancel emails]", err))
+      );
     }
-    cancelScheduledEmails([
-      props.reminder24EmailId,
-      props.reminder2EmailId,
-      props.reviewEmailId,
-    ]).catch((err) => console.error("[admin cancel scheduled]", err));
+    after(() =>
+      cancelScheduledEmails([
+        props.reminder24EmailId,
+        props.reminder2EmailId,
+        props.reviewEmailId,
+      ]).catch((err) => console.error("[admin cancel scheduled]", err))
+    );
 
     return Response.json({ success: true });
   } catch (err) {

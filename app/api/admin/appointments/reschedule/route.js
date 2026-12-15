@@ -4,6 +4,7 @@
 // - οι παλιές προγραμματισμένες υπενθυμίσεις ακυρώνονται και μπαίνουν νέες
 // - ο ασθενής ενημερώνεται με email για τη νέα ώρα (με νέο link ακύρωσης)
 
+import { after } from "next/server";
 import { z } from "zod";
 import { isAuthorized } from "@/lib/admin-auth";
 import { assertSlotAvailable } from "@/lib/booking";
@@ -65,24 +66,33 @@ export async function POST(request) {
       cancelLink: cancelUrl(event.id),
     };
 
-    // Παλιές υπενθυμίσεις/review εκτός — νέες για τη νέα ώρα.
-    await cancelScheduledEmails([
-      props.reminder24EmailId,
-      props.reminder2EmailId,
-      props.reviewEmailId,
-    ]);
-    const ids = await scheduleReminderEmails(patient);
-    await patchBookingEventProps(event.id, {
-      reminder24EmailId: ids.reminder24EmailId || "",
-      reminder2EmailId: ids.reminder2EmailId || "",
-      reviewEmailId: ids.reviewEmailId || "",
-    });
-
+    // Το ραντεβού έχει ήδη μετακινηθεί: από εδώ και κάτω τίποτα δεν επιτρέπεται
+    // να αποτύχει την απάντηση ή να εμποδίσει την ενημέρωση του ασθενή.
     if (patient.email) {
-      sendRescheduledEmail(patient).catch((err) =>
-        console.error("[reschedule email]", err)
+      after(() =>
+        sendRescheduledEmail(patient).catch((err) =>
+          console.error("[reschedule email]", err)
+        )
       );
     }
+    // Παλιές υπενθυμίσεις/review εκτός — νέες για τη νέα ώρα.
+    after(async () => {
+      try {
+        await cancelScheduledEmails([
+          props.reminder24EmailId,
+          props.reminder2EmailId,
+          props.reviewEmailId,
+        ]);
+        const ids = patient.email ? await scheduleReminderEmails(patient) : {};
+        await patchBookingEventProps(event.id, {
+          reminder24EmailId: ids.reminder24EmailId || "",
+          reminder2EmailId: ids.reminder2EmailId || "",
+          reviewEmailId: ids.reviewEmailId || "",
+        });
+      } catch (err) {
+        console.error("[reschedule reminders]", err);
+      }
+    });
 
     return Response.json({ success: true });
   } catch (err) {

@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { assertSlotAvailable } from "@/lib/booking";
 import { createBookingEvent, patchBookingEventProps } from "@/lib/google-calendar";
@@ -52,7 +53,9 @@ export async function POST(request) {
       locale: data.locale,
     });
 
-    // Emails best-effort: μια αποτυχία τους δεν ακυρώνει την κράτηση.
+    // Emails best-effort: μια αποτυχία τους δεν ακυρώνει την κράτηση. Μέσα σε
+    // after(): το Vercel κρατά ζωντανή τη function μέχρι να σταλούν όλα — χωρίς
+    // αυτό παγώνει μόλις φύγει η απάντηση και τα emails χάνονται.
     const emailInfo = {
       startISO: start.toISOString(),
       name: data.name,
@@ -60,16 +63,20 @@ export async function POST(request) {
       locale: data.locale,
       cancelLink: cancelUrl(event.id),
     };
-    sendBookingEmails({ ...emailInfo, phone: data.phone }).catch((err) =>
-      console.error("[booking emails]", err)
+    after(() =>
+      sendBookingEmails({ ...emailInfo, phone: data.phone }).catch((err) =>
+        console.error("[booking emails]", err)
+      )
     );
     // Υπενθυμίσεις T-24h/T-2h ως προγραμματισμένα Resend emails — τα ids
     // αποθηκεύονται στο event ώστε να ακυρωθούν μαζί με το ραντεβού.
-    scheduleReminderEmails(emailInfo)
-      .then((ids) =>
-        Object.keys(ids).length ? patchBookingEventProps(event.id, ids) : null
-      )
-      .catch((err) => console.error("[booking reminders]", err));
+    after(() =>
+      scheduleReminderEmails(emailInfo)
+        .then((ids) =>
+          Object.keys(ids).length ? patchBookingEventProps(event.id, ids) : null
+        )
+        .catch((err) => console.error("[booking reminders]", err))
+    );
 
     return Response.json({ success: true, id: event.id });
   } catch (err) {
